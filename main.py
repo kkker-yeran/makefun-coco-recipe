@@ -1,48 +1,56 @@
 #!/usr/bin/env python3
-"""Write the Coco-inspired perfume recipe entry to /output/entry.txt."""
+"""Emit the fragrance recipe entry as a single-line text file."""
 
 import argparse
-import os
-import sys
+from pathlib import Path
 
 ENTRY = "Coco-inspired (10 ml, ~18%): 6 drops bergamot, 4 drops Sicilian orange, 3 drops jasmine absolute, 2 drops rose absolute, 2 drops lychee accord, 3 drops patchouli, 2 drops vetiver, 2 drops vanilla, 2 drops white musk; top up with perfumer's alcohol to 10 ml. Add base, heart, then citrus; shake, rest dark 3 weeks, shake weekly, patch-test 24 h before wearing. Flammable: mix ventilated, away from flame, store cool and dark."
-DEFAULT_OUTPUT_PATH = "/output/entry.txt"
+FALLBACK_TARGET = Path("/output/entry.txt")
 
 
-def validate_entry(text):
-    if not isinstance(text, str) or not text.strip():
-        raise ValueError("entry must be a non-empty string")
-    if "\n" in text or "\r" in text:
-        raise ValueError("entry must be a single line")
-    if text != text.strip():
-        raise ValueError("entry must not have leading or trailing whitespace")
-    if len(text) > 2000:
-        raise ValueError("entry must be at most 2000 characters")
-    return text
+def ensure_single_line(value: str) -> None:
+    """Reject blank or multi-line values before anything is written."""
+    if value.strip() == "":
+        raise SystemExit("entry is blank")
+    if len(value.splitlines()) != 1:
+        raise SystemExit("entry spans more than one line")
 
 
-def write_entry(path, text):
-    parent = os.path.dirname(os.path.abspath(path))
-    os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(text)
-    os.chmod(path, 0o644)
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=FALLBACK_TARGET,
+        help="destination file (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="only verify the entry is one non-empty line, write nothing",
+    )
+    return parser
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description="Write the entry to a text file.")
-    parser.add_argument("--output", default=DEFAULT_OUTPUT_PATH,
-                        help="output path (default: %(default)s)")
-    args = parser.parse_args(argv)
-    try:
-        entry = validate_entry(ENTRY)
-        write_entry(args.output, entry)
-    except (ValueError, OSError) as exc:
-        print(f"error: failed to produce entry: {exc}", file=sys.stderr)
-        return 1
-    print(f"wrote {len(entry)} characters ({len(entry.encode('utf-8'))} bytes) to {args.output}")
+def emit(target: Path) -> Path:
+    ensure_single_line(ENTRY)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(ENTRY)
+        handle.write("\n")
+    target.chmod(0o644)
+    return target
+
+
+def run() -> int:
+    options = build_parser().parse_args()
+    if options.check:
+        ensure_single_line(ENTRY)
+        print("ok")
+        return 0
+    print(emit(options.output))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(run())
