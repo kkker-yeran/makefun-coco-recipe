@@ -14,6 +14,10 @@ def validate_entry(text):
         raise ValueError("entry must be a non-empty string")
     if "\n" in text or "\r" in text:
         raise ValueError("entry must be a single line")
+    if text != text.strip():
+        raise ValueError("entry must not have leading or trailing whitespace")
+    if len(text) > 2000:
+        raise ValueError("entry must be at most 2000 characters")
     return text
 
 
@@ -36,7 +40,7 @@ def main(argv=None):
     except (ValueError, OSError) as exc:
         print(f"error: failed to produce entry: {exc}", file=sys.stderr)
         return 1
-    print(f"wrote {len(entry)} characters to {args.output}")
+    print(f"wrote {len(entry)} characters ({len(entry.encode('utf-8'))} bytes) to {args.output}")
     return 0
 
 
